@@ -1,0 +1,52 @@
+name: Monitor Fundatec
+
+on:
+  schedule:
+    # Executa a cada 5 minutos (gratuito e ilimitado em repositórios públicos).
+    # Se o repositório for privado (limite de 2.000 min/mês), altere para '*/30 * * * *'.
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: monitor-fundatec
+  cancel-in-progress: false
+
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Baixar código do repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Instalar dependências
+        run: pip install -r requirements.txt
+
+      - name: Verificar publicações na Fundatec
+        env:
+          EMAIL_REMETENTE: ${{ secrets.EMAIL_REMETENTE }}
+          EMAIL_DESTINATARIO: ${{ secrets.EMAIL_DESTINATARIO }}
+          EMAIL_SENHA_APP: ${{ secrets.EMAIL_SENHA_APP }}
+        run: python app.py --once
+
+      - name: Salvar histórico atualizado no repositório
+        run: |
+          if ! git diff --quiet -- historico_fundatec_v2.json; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add historico_fundatec_v2.json
+            git commit -m "Atualiza historico_fundatec_v2.json"
+            git pull --rebase
+            git push
+          else
+            echo "Nenhuma alteração no histórico."
+          fi
